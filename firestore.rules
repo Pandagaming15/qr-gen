@@ -1,0 +1,291 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net: Default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // =========================================================
+    // Global Hardened Primitives
+    // =========================================================
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidShortCode(code) {
+      return code is string && code.size() >= 4 && code.size() <= 32 && code.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isSafeDestination(url) {
+      return url is string
+        && url.size() >= 1
+        && url.size() <= 2048
+        && !url.matches('(?i)^\\s*(javascript|vbscript|data):.*');
+    }
+
+    // =========================================================
+    // Entity Validation Blueprints
+    // =========================================================
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'defaultErrorCorrection', 'defaultSize', 'defaultQuietZone', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'defaultErrorCorrection', 'defaultSize', 'defaultQuietZone', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 120))
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+        && data.defaultErrorCorrection in ['L', 'M', 'Q', 'H']
+        && data.defaultSize is number && data.defaultSize >= 128 && data.defaultSize <= 4096
+        && data.defaultQuietZone is number && data.defaultQuietZone >= 0 && data.defaultQuietZone <= 12
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLogoConfig(logo) {
+      return logo is map
+        && logo.keys().hasAll(['enabled', 'dataUrl', 'sizeRatio', 'padding', 'bgMode', 'bgColor', 'borderRadius', 'shape', 'borderWidth', 'borderColor', 'offsetX', 'offsetY'])
+        && logo.keys().hasOnly(['enabled', 'dataUrl', 'sizeRatio', 'padding', 'bgMode', 'bgColor', 'borderRadius', 'shape', 'borderWidth', 'borderColor', 'offsetX', 'offsetY'])
+        && logo.enabled is bool
+        && logo.dataUrl is string && logo.dataUrl.size() <= 280000
+        && logo.sizeRatio is number && logo.sizeRatio >= 0.08 && logo.sizeRatio <= 0.40
+        && logo.padding is number && logo.padding >= 0 && logo.padding <= 40
+        && logo.bgMode in ['transparent', 'white', 'custom']
+        && logo.bgColor is string && logo.bgColor.size() <= 32
+        && logo.borderRadius is number && logo.borderRadius >= 0 && logo.borderRadius <= 100
+        && logo.shape in ['none', 'square', 'rounded', 'circle']
+        && logo.borderWidth is number && logo.borderWidth >= 0 && logo.borderWidth <= 16
+        && logo.borderColor is string && logo.borderColor.size() <= 32
+        && logo.offsetX is number && logo.offsetX >= -30 && logo.offsetX <= 30
+        && logo.offsetY is number && logo.offsetY >= -30 && logo.offsetY <= 30;
+    }
+
+    function isValidDesignConfig(design) {
+      return design is map
+        && design.keys().hasAll([
+          'fgColor', 'fgGradientEnabled', 'fgGradientColor2', 'fgGradientType', 'fgGradientAngle',
+          'bgColor', 'bgTransparent', 'eyeOuterColor', 'eyeInnerColor', 'separateEyeColor',
+          'pattern', 'eyeStyle', 'errorCorrection', 'quietZone', 'size', 'logo'
+        ])
+        && design.keys().hasOnly([
+          'fgColor', 'fgGradientEnabled', 'fgGradientColor2', 'fgGradientType', 'fgGradientAngle',
+          'bgColor', 'bgTransparent', 'eyeOuterColor', 'eyeInnerColor', 'separateEyeColor',
+          'pattern', 'eyeStyle', 'errorCorrection', 'quietZone', 'size', 'logo'
+        ])
+        && design.fgColor is string && design.fgColor.size() <= 32
+        && design.fgGradientEnabled is bool
+        && design.fgGradientColor2 is string && design.fgGradientColor2.size() <= 32
+        && design.fgGradientType in ['linear', 'radial']
+        && design.fgGradientAngle is number && design.fgGradientAngle >= 0 && design.fgGradientAngle <= 360
+        && design.bgColor is string && design.bgColor.size() <= 32
+        && design.bgTransparent is bool
+        && design.eyeOuterColor is string && design.eyeOuterColor.size() <= 32
+        && design.eyeInnerColor is string && design.eyeInnerColor.size() <= 32
+        && design.separateEyeColor is bool
+        && design.pattern in ['square', 'rounded', 'dots', 'extra-rounded', 'circular', 'geometric']
+        && design.eyeStyle in ['square', 'rounded', 'circle', 'leaf', 'diamond']
+        && design.errorCorrection in ['L', 'M', 'Q', 'H']
+        && design.quietZone is number && design.quietZone >= 0 && design.quietZone <= 12
+        && design.size is number && design.size >= 128 && design.size <= 4096
+        && isValidLogoConfig(design.logo);
+    }
+
+    function isValidQRCode(data, qrId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'shortCode', 'name', 'description', 'contentType',
+          'mode', 'destinationUrl', 'encodedPayload', 'contentData', 'design',
+          'isActive', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'shortCode', 'name', 'description', 'contentType',
+          'mode', 'destinationUrl', 'encodedPayload', 'contentData', 'design',
+          'isActive', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id) && data.id == qrId
+        && isValidId(data.ownerId) && data.ownerId == request.auth.uid
+        && isValidShortCode(data.shortCode)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.description is string && data.description.size() <= 500
+        && data.contentType in ['url', 'text', 'email', 'phone', 'sms', 'wifi', 'vcard', 'location', 'social', 'whatsapp', 'pdf']
+        && data.mode in ['dynamic', 'static']
+        && isSafeDestination(data.destinationUrl)
+        && data.encodedPayload is string && data.encodedPayload.size() >= 1 && data.encodedPayload.size() <= 4096
+        && data.contentData is map && data.contentData.keys().size() <= 16
+        && isValidDesignConfig(data.design)
+        && data.isActive is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPublicLink(data, shortCode) {
+      return data.keys().hasAll(['shortCode', 'qrId', 'ownerId', 'destinationUrl', 'isActive', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['shortCode', 'qrId', 'ownerId', 'destinationUrl', 'isActive', 'createdAt', 'updatedAt'])
+        && isValidShortCode(data.shortCode) && data.shortCode == shortCode
+        && isValidId(data.qrId)
+        && isValidId(data.ownerId)
+        && isSafeDestination(data.destinationUrl)
+        && data.isActive is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidScanEvent(data, scanId) {
+      return data.keys().hasAll(['id', 'qrId', 'shortCode', 'ownerId', 'visitorToken', 'deviceType', 'os', 'browser', 'region', 'scannedAt'])
+        && data.keys().hasOnly(['id', 'qrId', 'shortCode', 'ownerId', 'visitorToken', 'deviceType', 'os', 'browser', 'region', 'scannedAt'])
+        && isValidId(data.id) && data.id == scanId
+        && isValidId(data.qrId)
+        && isValidShortCode(data.shortCode)
+        && isValidId(data.ownerId)
+        && data.visitorToken is string && data.visitorToken.size() >= 4 && data.visitorToken.size() <= 64
+        && data.deviceType in ['mobile', 'tablet', 'desktop', 'unknown']
+        && data.os is string && data.os.size() >= 1 && data.os.size() <= 64
+        && data.browser is string && data.browser.size() >= 1 && data.browser.size() <= 64
+        && data.region is string && data.region.size() >= 1 && data.region.size() <= 80
+        && data.scannedAt is timestamp;
+    }
+
+    function isValidQRTemplate(data, templateId) {
+      return data.keys().hasAll(['id', 'ownerId', 'name', 'category', 'description', 'design', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'ownerId', 'name', 'category', 'description', 'design', 'createdAt', 'updatedAt'])
+        && isValidId(data.id) && data.id == templateId
+        && isValidId(data.ownerId) && data.ownerId == request.auth.uid
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.category in ['Classic', 'Modern', 'Luxury', 'Creative', 'Branded', 'Custom']
+        && data.description is string && data.description.size() <= 300
+        && isValidDesignConfig(data.design)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // =========================================================
+    // Collection Rules
+    // =========================================================
+
+    // Users (PII Isolated)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if isVerifiedUser() && existing().uid == request.auth.uid;
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'defaultErrorCorrection', 'defaultSize', 'defaultQuietZone', 'updatedAt']);
+      allow delete: if isValidId(userId) && isOwner(userId);
+    }
+
+    // QR Codes (Owner-scoped)
+    match /qrCodes/{qrId} {
+      allow get: if isValidId(qrId) && isVerifiedUser() && existing().ownerId == request.auth.uid;
+      allow list: if isVerifiedUser() && existing().ownerId == request.auth.uid;
+      allow create: if isValidId(qrId)
+        && isVerifiedUser()
+        && isValidQRCode(incoming(), qrId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(qrId)
+        && isVerifiedUser()
+        && existing().ownerId == request.auth.uid
+        && isValidQRCode(incoming(), qrId)
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().shortCode == existing().shortCode
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Toggle active status
+          incoming().diff(existing()).affectedKeys().hasOnly(['isActive', 'updatedAt']) ||
+          // Action: Edit content & design
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'contentType', 'mode', 'destinationUrl', 'encodedPayload', 'contentData', 'design', 'isActive', 'updatedAt'])
+        );
+      allow delete: if isValidId(qrId) && isVerifiedUser() && existing().ownerId == request.auth.uid;
+    }
+
+    // Public Links (Public get by shortCode only; owner writes atomically synced with qrCodes)
+    match /publicLinks/{shortCode} {
+      allow get: if isValidShortCode(shortCode);
+      allow list: if false;
+      allow create: if isValidShortCode(shortCode)
+        && isVerifiedUser()
+        && isValidPublicLink(incoming(), shortCode)
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/qrCodes/$(incoming().qrId))
+        && getAfter(/databases/$(database)/documents/qrCodes/$(incoming().qrId)).data.ownerId == request.auth.uid;
+      allow update: if isValidShortCode(shortCode)
+        && isVerifiedUser()
+        && existing().ownerId == request.auth.uid
+        && isValidPublicLink(incoming(), shortCode)
+        && incoming().shortCode == existing().shortCode
+        && incoming().qrId == existing().qrId
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['destinationUrl', 'isActive', 'updatedAt']);
+      allow delete: if isValidShortCode(shortCode) && isVerifiedUser() && existing().ownerId == request.auth.uid;
+    }
+
+    // Scan Events (Public create strictly validated against active publicLink; owner-only reads)
+    match /scanEvents/{scanId} {
+      allow get: if isValidId(scanId) && isVerifiedUser() && existing().ownerId == request.auth.uid;
+      allow list: if isVerifiedUser() && existing().ownerId == request.auth.uid;
+      allow create: if isValidId(scanId)
+        && isValidScanEvent(incoming(), scanId)
+        && incoming().scannedAt == request.time
+        && exists(/databases/$(database)/documents/publicLinks/$(incoming().shortCode))
+        && get(/databases/$(database)/documents/publicLinks/$(incoming().shortCode)).data.isActive == true
+        && get(/databases/$(database)/documents/publicLinks/$(incoming().shortCode)).data.qrId == incoming().qrId
+        && get(/databases/$(database)/documents/publicLinks/$(incoming().shortCode)).data.ownerId == incoming().ownerId;
+      allow update: if false;
+      allow delete: if isValidId(scanId) && isVerifiedUser() && existing().ownerId == request.auth.uid;
+    }
+
+    // Custom QR Templates (Owner-scoped)
+    match /qrTemplates/{templateId} {
+      allow get: if isValidId(templateId) && isVerifiedUser() && existing().ownerId == request.auth.uid;
+      allow list: if isVerifiedUser() && existing().ownerId == request.auth.uid;
+      allow create: if isValidId(templateId)
+        && isVerifiedUser()
+        && isValidQRTemplate(incoming(), templateId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(templateId)
+        && isVerifiedUser()
+        && existing().ownerId == request.auth.uid
+        && isValidQRTemplate(incoming(), templateId)
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'category', 'description', 'design', 'updatedAt']);
+      allow delete: if isValidId(templateId) && isVerifiedUser() && existing().ownerId == request.auth.uid;
+    }
+  }
+}

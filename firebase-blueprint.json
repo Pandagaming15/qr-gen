@@ -1,0 +1,290 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account profile and studio default preferences.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 254
+        },
+        "defaultErrorCorrection": {
+          "type": "string",
+          "enum": ["L", "M", "Q", "H"]
+        },
+        "defaultSize": {
+          "type": "number"
+        },
+        "defaultQuietZone": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "defaultErrorCorrection", "defaultSize", "defaultQuietZone", "createdAt", "updatedAt"]
+    },
+    "QRCode": {
+      "title": "QRCode",
+      "description": "Saved static or dynamic QR code configuration with custom design and optional transparent logo.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "shortCode": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "description": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 500
+        },
+        "contentType": {
+          "type": "string",
+          "enum": ["url", "text", "email", "phone", "sms", "wifi", "vcard", "location", "social", "whatsapp", "pdf"]
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["dynamic", "static"]
+        },
+        "destinationUrl": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2048
+        },
+        "encodedPayload": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "contentData": {
+          "type": "object",
+          "description": "Structured content fields for the selected QR content type."
+        },
+        "design": {
+          "type": "object",
+          "description": "QR color, pattern, finder eye, quiet zone, and transparent logo configuration."
+        },
+        "isActive": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "ownerId", "shortCode", "name", "description", "contentType", "mode", "destinationUrl", "encodedPayload", "contentData", "design", "isActive", "createdAt", "updatedAt"]
+    },
+    "PublicLink": {
+      "title": "PublicLink",
+      "description": "Publicly resolvable short link mapping for dynamic QR code redirection without exposing owner PII.",
+      "type": "object",
+      "properties": {
+        "shortCode": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "qrId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "destinationUrl": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2048
+        },
+        "isActive": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["shortCode", "qrId", "ownerId", "destinationUrl", "isActive", "createdAt", "updatedAt"]
+    },
+    "ScanEvent": {
+      "title": "ScanEvent",
+      "description": "Privacy-safe scan analytics event recorded when a dynamic QR code is scanned.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "qrId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "shortCode": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "visitorToken": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 64
+        },
+        "deviceType": {
+          "type": "string",
+          "enum": ["mobile", "tablet", "desktop", "unknown"]
+        },
+        "os": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "browser": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "region": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "scannedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "qrId", "shortCode", "ownerId", "visitorToken", "deviceType", "os", "browser", "region", "scannedAt"]
+    },
+    "QRTemplate": {
+      "title": "QRTemplate",
+      "description": "User-saved reusable QR code design template.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "category": {
+          "type": "string",
+          "enum": ["Classic", "Modern", "Luxury", "Creative", "Branded", "Custom"]
+        },
+        "description": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 300
+        },
+        "design": {
+          "type": "object",
+          "description": "Saved design specification including colors, pattern, eye style, and optional bounded logo."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "ownerId", "name", "category", "description", "design", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user preferences and profile isolated by userId."
+    },
+    "/qrCodes/{qrId}": {
+      "schema": { "$ref": "#/entities/QRCode" },
+      "description": "User-owned QR codes with customization settings and tracking metadata."
+    },
+    "/publicLinks/{shortCode}": {
+      "schema": { "$ref": "#/entities/PublicLink" },
+      "description": "Public lookup table keyed by shortCode for dynamic QR redirection."
+    },
+    "/scanEvents/{scanId}": {
+      "schema": { "$ref": "#/entities/ScanEvent" },
+      "description": "Recorded scan events linked to a QR code and owner."
+    },
+    "/qrTemplates/{templateId}": {
+      "schema": { "$ref": "#/entities/QRTemplate" },
+      "description": "User-saved reusable QR design templates."
+    }
+  }
+}

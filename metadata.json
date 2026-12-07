@@ -1,0 +1,6 @@
+{
+  "name": "FormaQR Studio",
+  "description": "Professional QR Code Generator, transparent PNG logo compositor, design studio, and real-time dynamic scan analytics platform.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
