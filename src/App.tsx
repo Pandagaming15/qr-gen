@@ -22,6 +22,7 @@ import { AnalyticsView } from './components/AnalyticsView';
 import { SettingsView } from './components/SettingsView';
 import {
   auth,
+  formatFirebaseAuthError,
   signInWithGoogle,
   signOutUser,
   testFirestoreConnection,
@@ -81,7 +82,13 @@ function StudioApp() {
   const [scanEvents, setScanEvents] = useState<ScanEventRecord[]>([]);
   const [customTemplates, setCustomTemplates] = useState<QRTemplatePreset[]>([]);
   const [loadingData, setLoadingData] = useState(false);
-  const [authError, setAuthError] = useState('');
+  const [authError, setAuthError] = useState<{
+    code: string;
+    title: string;
+    message: string;
+    actionLabel?: string;
+    actionUrl?: string;
+  } | null>(null);
 
   const [editingRecord, setEditingRecord] = useState<QRCodeRecord | null>(null);
   const [editorInitialDesign, setEditorInitialDesign] = useState<QRDesignConfig | null>(null);
@@ -132,11 +139,11 @@ function StudioApp() {
   }, [authReady, user, loadWorkspaceData]);
 
   const handleSignIn = async () => {
-    setAuthError('');
+    setAuthError(null);
     try {
       await signInWithGoogle();
     } catch (err) {
-      setAuthError(err instanceof Error ? err.message : 'Google Sign-In failed.');
+      setAuthError(formatFirebaseAuthError(err));
     }
   };
 
@@ -411,8 +418,33 @@ function StudioApp() {
         </header>
 
         {authError && (
-          <div className="mx-6 mt-4 px-4 py-2.5 bg-rose-50 border border-rose-200 text-rose-700 text-xs rounded-lg">
-            {authError}
+          <div className="mx-4 sm:mx-6 mt-4 p-4 bg-rose-50 border border-rose-200 rounded-xl flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div className="space-y-1">
+              <p className="text-sm font-semibold text-rose-900">
+                {authError.title}{' '}
+                <span className="font-mono text-xs font-normal text-rose-700">({authError.code})</span>
+              </p>
+              <p className="text-xs text-rose-800">{authError.message}</p>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              {authError.actionUrl && authError.actionLabel && (
+                <a
+                  href={authError.actionUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-3 py-1.5 text-xs font-medium text-white bg-rose-700 rounded-lg hover:bg-rose-800 whitespace-nowrap"
+                >
+                  {authError.actionLabel}
+                </a>
+              )}
+              <button
+                type="button"
+                onClick={() => setAuthError(null)}
+                className="px-2.5 py-1.5 text-xs font-medium text-rose-800 border border-rose-200 bg-white rounded-lg hover:bg-rose-100"
+              >
+                Dismiss
+              </button>
+            </div>
           </div>
         )}
 
